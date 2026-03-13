@@ -1,483 +1,692 @@
+/* ═══════════════════════════════════════════════════
+   DASHBOARD — Console UI Style
+   Big cards, scrolling/panning, immersive full-screen
+   ═══════════════════════════════════════════════════ */
+
 .dashboard {
     animation: fadeIn 0.3s ease;
+    /* Override the AppShell's max-width for full console feel */
+    max-width: none !important;
+    padding: 0 !important;
+    padding-bottom: var(--space-8) !important;
 }
 
-/* ── Greeting ── */
-.greeting {
+/* ═══════ Inline Top Stats ═══════ */
+.inlineTopbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-4) var(--space-8);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--bg-body);
+}
+
+.topStats {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+}
+
+.topStatItem {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--font-size-md);
+    font-weight: 700;
+    color: var(--text-secondary);
+}
+
+/* ═══════ Section 1: Goals ═══════ */
+.goalsSection {
+    padding: var(--space-4) var(--space-8);
+    scroll-snap-align: start;
+}
+
+.goalsGrid {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: var(--space-5);
+    align-items: stretch;
+}
+
+/* ── Hero Card (left) ── */
+.heroCard {
+    background: var(--bg-card);
+    border: 2px solid var(--border-light);
+    border-radius: var(--radius-2xl);
+    padding: var(--space-8) var(--space-8) var(--space-6);
+    position: relative;
+    overflow: hidden;
+    min-height: 300px;
+    display: flex;
+    flex-direction: column;
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.heroCard:hover {
+    border-color: var(--color-primary-light);
+    box-shadow: 0 0 0 1px var(--color-primary-light), 0 8px 32px rgba(59, 130, 246, 0.1);
+}
+
+.heroCardTop {
+    margin-bottom: var(--space-5);
+}
+
+.heroTitle {
+    font-size: var(--font-size-3xl);
+    font-weight: 900;
+    letter-spacing: -1px;
+    line-height: 1.15;
+    color: var(--text-primary);
+}
+
+.heroMeta {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    margin-top: var(--space-3);
+    font-size: var(--font-size-md);
+    font-weight: 600;
+    color: var(--text-tertiary);
+}
+
+.heroMeta span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.heroStreak {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--font-size-sm);
+    font-weight: 700;
+    color: var(--color-success);
+    margin-top: var(--space-3);
+    padding: 4px 14px;
+    background: var(--color-success-bg);
+    border-radius: var(--radius-full);
+    width: fit-content;
+}
+
+/* ── Activity Heatmap ── */
+.heatmapWrap {
+    margin-top: auto;
+}
+
+.heatmap {
+    display: grid;
+    grid-template-rows: repeat(7, 1fr);
+    grid-auto-flow: column;
+    gap: 4px;
+}
+
+.heatmapCell {
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+    cursor: crosshair;
+}
+
+.heatmapCell:hover {
+    transform: scale(1.35);
+    box-shadow: 0 0 8px rgba(59, 130, 246, 0.3);
+}
+
+.heatmapLegend {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: var(--space-3);
+    justify-content: flex-end;
+    font-size: var(--font-size-xs);
+    color: var(--text-tertiary);
+    font-weight: 600;
+}
+
+.heatmapLegendCell {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    flex-shrink: 0;
+}
+
+/* ── Right Column: Quick Tiles ── */
+.tilesColumn {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.quickTile {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    background: var(--bg-card);
+    border: 2px solid var(--border-light);
+    border-radius: var(--radius-xl);
+    text-decoration: none;
+    color: inherit;
+    transition: all var(--transition-fast);
+    cursor: pointer;
+    flex: 1;
+}
+
+.quickTile:hover {
+    border-color: var(--border-medium);
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+    transform: translateY(-2px);
+}
+
+.quickTileFocused {
+    border-color: var(--color-primary) !important;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15), 0 4px 20px rgba(59, 130, 246, 0.1) !important;
+}
+
+.quickTileIcon {
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-lg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.quickTileInfo {
+    flex: 1;
+    min-width: 0;
+}
+
+.quickTileLabel {
+    display: block;
+    font-size: var(--font-size-md);
+    font-weight: 800;
+    color: var(--text-primary);
+}
+
+.quickTileMeta {
+    display: block;
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    color: var(--text-tertiary);
+    margin-top: 2px;
+}
+
+/* ── Daily Match Streak ── */
+.matchStreakTile {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    background: var(--bg-card);
+    border: 2px solid var(--border-light);
+    border-radius: var(--radius-xl);
+    text-decoration: none;
+    color: inherit;
+    transition: all var(--transition-fast);
+    cursor: pointer;
+    flex: 1;
+}
+
+.matchStreakTile:hover {
+    border-color: #F59E0B;
+    box-shadow: 0 4px 20px rgba(245, 158, 11, 0.12);
+    transform: translateY(-2px);
+}
+
+.matchStreakIcon {
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-lg);
+    background: rgba(245, 158, 11, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: #F59E0B;
+}
+
+.matchStreakInfo {
+    flex: 1;
+}
+
+.matchStreakLabel {
+    display: block;
+    font-size: var(--font-size-md);
+    font-weight: 800;
+    color: var(--text-primary);
+}
+
+.matchStreakValue {
+    display: block;
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    color: var(--text-tertiary);
+    margin-top: 2px;
+}
+
+/* ═══════ Section 2: Home Activities ═══════ */
+.activitiesSection {
+    padding: var(--space-6) var(--space-8);
+    scroll-snap-align: start;
+}
+
+.activitiesHeader {
     display: flex;
     align-items: center;
     justify-content: space-between;
     margin-bottom: var(--space-5);
 }
 
-.greetText {
-    font-size: var(--font-size-xl);
-    font-weight: 800;
-    letter-spacing: -0.3px;
-}
-
-.nameHighlight {
-    color: var(--color-primary);
-}
-
-.greetSub {
-    font-size: var(--font-size-sm);
-    color: var(--text-secondary);
-    margin-top: 2px;
-}
-
-.greetRight {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-}
-
-.dateBox {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--font-size-xs);
-    font-weight: 600;
-    color: var(--text-secondary);
-    padding: var(--space-2) var(--space-3);
-    background: var(--bg-card);
-    border: 1px solid var(--border-light);
-    border-radius: var(--radius-full);
+.activitiesTitle {
+    font-size: var(--font-size-2xl);
+    font-weight: 900;
+    letter-spacing: -0.5px;
 }
 
 .customizeBtn {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    border-radius: var(--radius-md);
-    background: var(--bg-card);
-    border: 1px solid var(--border-light);
+    gap: 6px;
+    padding: 8px 18px;
+    font-size: var(--font-size-sm);
+    font-weight: 700;
     color: var(--text-secondary);
+    background: var(--bg-card);
+    border: 2px solid var(--border-light);
+    border-radius: var(--radius-full);
     cursor: pointer;
     transition: all var(--transition-fast);
 }
 
 .customizeBtn:hover {
-    background: var(--bg-input);
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+/* ── Widget Grid — Vertical flow ── */
+.widgetRow {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: var(--space-5);
+}
+
+/* Widget Cards — Console-sized */
+.widgetCard {
+    background: var(--bg-card);
+    border: 2px solid var(--border-light);
+    border-radius: var(--radius-2xl);
+    padding: var(--space-6);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    text-decoration: none;
+    color: inherit;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+}
+
+.widgetCard:hover {
+    border-color: var(--border-medium);
+    box-shadow: 0 8px 32px rgba(15, 23, 42, 0.1);
+    transform: translateY(-4px);
+}
+
+.widgetCardFocused {
+    border-color: var(--color-primary) !important;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15), 0 8px 32px rgba(59, 130, 246, 0.12) !important;
+}
+
+/* Widget sizes — CONSOLE SIZED */
+.widgetSm {
+    min-height: 200px;
+}
+
+.widgetMd {
+    min-height: 200px;
+    grid-column: span 2;
+}
+
+.widgetLg {
+    min-height: 200px;
+    grid-column: span 3;
+}
+
+.widgetCardIcon {
+    font-size: 36px;
+    margin-bottom: auto;
+    opacity: 0.12;
+    position: absolute;
+    top: var(--space-5);
+    right: var(--space-5);
+}
+
+.widgetCardLabel {
+    font-size: var(--font-size-lg);
+    font-weight: 800;
     color: var(--text-primary);
 }
 
-/* ── Customize Panel ── */
-.customizePanel {
-    background: var(--bg-card);
-    border: 1px solid var(--border-light);
-    border-radius: var(--radius-lg);
-    padding: var(--space-4);
-    margin-bottom: var(--space-4);
-    animation: fadeInDown 0.2s ease;
+.widgetCardMeta {
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    color: var(--text-tertiary);
+    display: none;
 }
 
-.customizeTitle {
-    font-size: var(--font-size-xs);
-    font-weight: 700;
-    color: var(--text-secondary);
-    margin-bottom: var(--space-3);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
+.widgetMd .widgetCardMeta,
+.widgetLg .widgetCardMeta {
+    display: block;
 }
 
-.customizeGrid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-}
-
-.customizeItem {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--border-light);
-    border-radius: var(--radius-full);
+.widgetCardDetail {
     font-size: var(--font-size-xs);
     font-weight: 600;
-    color: var(--text-secondary);
-    background: var(--bg-body);
+    color: var(--text-tertiary);
+    display: none;
+    margin-top: var(--space-1);
+    line-height: 1.5;
+}
+
+.widgetLg .widgetCardDetail {
+    display: block;
+}
+
+.widgetMore {
+    min-height: 200px;
+    background: var(--bg-card);
+    border: 2px dashed var(--border-light);
+    border-radius: var(--radius-2xl);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--font-size-2xl);
+    color: var(--text-tertiary);
     cursor: pointer;
     transition: all var(--transition-fast);
 }
 
-.customizeItem:hover {
+.widgetMore:hover {
     border-color: var(--border-medium);
-}
-
-.customizeActive {
-    background: var(--color-primary-bg);
-    border-color: var(--color-primary);
-    color: var(--color-primary);
-}
-
-.checkIcon {
-    color: var(--color-primary);
-}
-
-/* ── Widget Grid ── */
-.widgetGrid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: var(--space-3);
-}
-
-.widget {
-    background: var(--bg-card);
-    border: 1px solid var(--border-light);
-    border-radius: var(--radius-lg);
-    padding: var(--space-4);
-    transition: border-color var(--transition-fast);
-}
-
-.widget:hover {
-    border-color: var(--border-medium);
-}
-
-.widgetAccent {
-    background: var(--color-primary);
-    border-color: var(--color-primary);
-    color: white;
-}
-
-.widgetAccent:hover {
-    border-color: var(--color-primary-dark) !important;
-}
-
-.widgetWide {
-    grid-column: span 2;
-}
-
-.wHead {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--font-size-xs);
-    font-weight: 700;
-    margin-bottom: var(--space-3);
-}
-
-.wMeta {
-    font-size: var(--font-size-xs);
-    color: var(--text-tertiary);
-    margin-top: var(--space-2);
-}
-
-.wAction {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    font-size: var(--font-size-xs);
-    font-weight: 600;
-    color: var(--color-primary);
-    margin-top: var(--space-2);
-    text-decoration: none;
-}
-
-.wAction:hover {
-    text-decoration: underline;
-}
-
-.viewAll {
-    margin-left: auto;
-    font-size: var(--font-size-xs);
-    font-weight: 600;
-    color: var(--color-primary);
-    text-decoration: none;
-}
-
-/* ── Stat ── */
-.statBig {
-    display: flex;
-    align-items: baseline;
-    gap: 2px;
-}
-
-.statNum {
-    font-size: var(--font-size-2xl);
-    font-weight: 800;
-    letter-spacing: -1px;
-}
-
-.statUnit {
-    font-size: var(--font-size-sm);
-    font-weight: 600;
     color: var(--text-secondary);
+    background: var(--bg-card-hover);
 }
 
-/* ── Level ── */
-.levelRow {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-}
-
-.levelCircle {
-    position: relative;
-    width: 64px;
-    height: 64px;
-    flex-shrink: 0;
-}
-
-.levelCircle svg {
-    width: 100%;
-    height: 100%;
-}
-
-.levelNum {
-    position: absolute;
+/* ═══════ Customize Modal ═══════ */
+.modalOverlay {
+    position: fixed;
     inset: 0;
+    background: var(--bg-modal-overlay);
+    z-index: 200;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: var(--font-size-lg);
-    font-weight: 800;
+    animation: fadeIn 0.15s ease;
 }
 
-.levelInfo {
-    font-size: var(--font-size-xs);
-}
-
-.levelTitle {
-    display: block;
-    font-weight: 600;
-    opacity: 0.85;
-    margin-bottom: 2px;
-}
-
-.levelXp {
-    display: block;
-    opacity: 0.7;
-    margin-bottom: 4px;
-}
-
-.xpBarInline {
-    width: 100%;
-    height: 4px;
-    background: rgba(255, 255, 255, 0.2);
-    border-radius: var(--radius-full);
-    overflow: hidden;
-}
-
-.xpFillInline {
-    height: 100%;
-    background: white;
-    border-radius: var(--radius-full);
-    transition: width 0.6s ease;
-}
-
-/* ── Bars ── */
-.barLarge {
-    width: 100%;
-    height: 6px;
-    background: var(--bg-input);
-    border-radius: var(--radius-full);
-    overflow: hidden;
-}
-
-.barFill {
-    height: 100%;
-    border-radius: var(--radius-full);
-    transition: width 0.6s ease;
-}
-
-/* ── Quest list ── */
-.questList {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-}
-
-.questItem {
-    display: block;
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-md);
-    background: var(--bg-input);
-    text-decoration: none;
-    transition: background var(--transition-fast);
-}
-
-.questItem:hover {
-    background: var(--border-light);
-}
-
-.questInfo {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 4px;
-}
-
-.questTitle {
-    font-size: var(--font-size-xs);
-    font-weight: 600;
-}
-
-.questXP {
-    font-size: var(--font-size-xs);
-    color: var(--color-xp);
-    font-weight: 700;
-}
-
-.questProgress {
-    width: 100%;
-    height: 3px;
-    background: var(--border-light);
-    border-radius: var(--radius-full);
-    overflow: hidden;
-}
-
-.questFill {
-    height: 100%;
-    background: var(--color-primary);
-    border-radius: var(--radius-full);
-    transition: width 0.5s ease;
-}
-
-/* ── Notes ── */
-.noteList {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-}
-
-.noteItem {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--font-size-xs);
-    font-weight: 500;
-    padding: var(--space-2);
-    border-radius: var(--radius-sm);
-    text-decoration: none;
-    transition: background var(--transition-fast);
-}
-
-.noteItem:hover {
-    background: var(--bg-input);
-}
-
-.noteDot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    flex-shrink: 0;
-}
-
-/* ── Quick Actions ── */
-.actionGrid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-2);
-}
-
-.actionBtn {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-1);
-    padding: var(--space-3);
+.modalPanel {
+    background: var(--bg-card);
     border: 1px solid var(--border-light);
+    border-radius: var(--radius-2xl);
+    width: 520px;
+    max-width: 90vw;
+    max-height: 80vh;
+    overflow-y: auto;
+    box-shadow: var(--shadow-xl);
+    animation: fadeInScale 0.2s ease;
+}
+
+.modalHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-6) var(--space-6);
+    border-bottom: 1px solid var(--border-light);
+    position: sticky;
+    top: 0;
+    background: var(--bg-card);
+    z-index: 1;
+    border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+}
+
+.modalTitle {
+    font-size: var(--font-size-lg);
+    font-weight: 900;
+}
+
+.modalClose {
+    width: 32px;
+    height: 32px;
     border-radius: var(--radius-md);
-    font-size: var(--font-size-xs);
-    font-weight: 600;
-    color: var(--text-secondary);
-    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-tertiary);
+    cursor: pointer;
     transition: all var(--transition-fast);
 }
 
-.actionBtn:hover {
+.modalClose:hover {
     background: var(--bg-input);
     color: var(--text-primary);
 }
 
-/* ── Chart ── */
-.chart {
-    display: flex;
-    gap: var(--space-2);
-    align-items: flex-end;
-    height: 80px;
+.modalBody {
+    padding: var(--space-4) var(--space-6) var(--space-6);
 }
 
-.chartCol {
-    flex: 1;
+/* Widget config rows */
+.widgetConfigRow {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 4px;
-    height: 100%;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+    transition: background var(--transition-fast);
+    border: 1px solid transparent;
+    margin-bottom: var(--space-2);
 }
 
-.chartBarWrap {
+.widgetConfigRow:hover {
+    background: var(--bg-body);
+}
+
+.widgetConfigIcon {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-md);
+    background: var(--bg-input);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--text-secondary);
+}
+
+.widgetConfigInfo {
     flex: 1;
-    width: 100%;
+    min-width: 0;
+}
+
+.widgetConfigName {
+    font-size: var(--font-size-md);
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.widgetConfigActions {
     display: flex;
-    align-items: flex-end;
-}
-
-.chartBar {
-    width: 100%;
-    border-radius: 3px;
-    animation: progressFill 0.6s ease;
-}
-
-.chartLabel {
-    font-size: 9px;
-    font-weight: 600;
-    color: var(--text-tertiary);
-}
-
-/* ── Empty ── */
-.empty {
-    display: flex;
-    flex-direction: column;
     align-items: center;
     gap: var(--space-2);
-    padding: var(--space-4);
-    color: var(--text-tertiary);
-    font-size: var(--font-size-xs);
 }
 
-/* ── Responsive ── */
+/* Size selector */
+.sizeSelector {
+    display: flex;
+    gap: 2px;
+    background: var(--bg-body);
+    border-radius: var(--radius-sm);
+    padding: 2px;
+}
+
+.sizeBtn {
+    padding: 4px 10px;
+    font-size: 10px;
+    font-weight: 700;
+    border-radius: 4px;
+    color: var(--text-tertiary);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.sizeBtn:hover {
+    color: var(--text-secondary);
+}
+
+.sizeBtnActive {
+    background: var(--bg-card);
+    color: var(--color-primary);
+    box-shadow: var(--shadow-xs);
+}
+
+/* Reorder buttons */
+.reorderBtn {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-tertiary);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+.reorderBtn:hover {
+    background: var(--bg-input);
+    color: var(--text-primary);
+}
+
+.reorderBtn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+/* Toggle */
+.toggleBtn {
+    width: 40px;
+    height: 22px;
+    border-radius: var(--radius-full);
+    background: var(--bg-input);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    position: relative;
+    flex-shrink: 0;
+}
+
+.toggleBtn::after {
+    content: '';
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: white;
+    top: 2px;
+    left: 2px;
+    transition: transform var(--transition-fast);
+    box-shadow: var(--shadow-sm);
+}
+
+.toggleBtnActive {
+    background: var(--color-primary);
+}
+
+.toggleBtnActive::after {
+    transform: translateX(18px);
+}
+
+/* ═══════ Responsive ═══════ */
 @media (max-width: 1024px) {
-    .widgetGrid {
-        grid-template-columns: repeat(2, 1fr);
+    .goalsGrid {
+        grid-template-columns: 1fr 280px;
     }
 
-    .widgetWide {
-        grid-column: span 2;
+    .heatmapCell {
+        width: 14px;
+        height: 14px;
     }
+
+    .widgetSm { min-height: 180px; }
+    .widgetMd { min-height: 180px; grid-column: span 2; }
+    .widgetLg { min-height: 180px; grid-column: span 2; }
 }
 
 @media (max-width: 768px) {
-    .widgetGrid {
+    .dashboard {
+        height: auto;
+    }
+
+    .goalsSection,
+    .activitiesSection {
+        padding: var(--space-4);
+    }
+
+    .inlineTopbar {
+        padding: var(--space-3) var(--space-4);
+    }
+
+    .goalsGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .heroCard {
+        min-height: 220px;
+    }
+
+    .tilesColumn {
+        display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: var(--space-2);
     }
 
-    .widgetWide {
-        grid-column: span 2;
+    .heatmapCell {
+        width: 12px;
+        height: 12px;
     }
 
-    .greeting {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: var(--space-2);
+    .widgetSm,
+    .widgetMd,
+    .widgetLg {
+        min-height: 160px;
+        grid-column: span 1;
     }
 
-    .greetText {
-        font-size: var(--font-size-lg);
+    .widgetRow {
+        grid-template-columns: repeat(2, 1fr);
     }
 }
 
 @media (max-width: 480px) {
-    .widgetGrid {
+    .tilesColumn {
         grid-template-columns: 1fr;
     }
 
-    .widgetWide {
-        grid-column: span 1;
+    .topStats {
+        gap: var(--space-3);
+    }
+
+    .heroTitle {
+        font-size: var(--font-size-2xl);
     }
 }

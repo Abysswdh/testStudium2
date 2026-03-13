@@ -1,111 +1,205 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Icon } from '@iconify/react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import styles from './Sidebar.module.css';
 
-interface NavItem {
+type ToolId = 'notes' | 'schedule' | 'quests' | 'leaderboard';
+
+interface HubItem {
     icon: string;
     label: string;
     path: string;
-    shortcut: string;
 }
 
-const NAV_ITEMS: NavItem[] = [
-    { icon: 'mdi:view-dashboard', label: 'Dashboard', path: '/dashboard', shortcut: '1' },
-    { icon: 'mdi:notebook-edit-outline', label: 'Notes', path: '/notes', shortcut: '2' },
-    { icon: 'mdi:sword-cross', label: 'Quests', path: '/quests', shortcut: '3' },
-    { icon: 'mdi:calendar-month', label: 'Schedule', path: '/schedule', shortcut: '4' },
-    { icon: 'mdi:desk-lamp', label: 'Study Room', path: '/study-room', shortcut: '5' },
+interface ToolItem {
+    id: ToolId;
+    icon: string;
+    label: string;
+    path: string;
+    badge?: number;
+}
+
+const ALL_TOOLS: ToolItem[] = [
+    { id: 'notes', icon: 'mdi:notebook-edit-outline', label: 'The Grimoire', path: '/notes' },
+    { id: 'schedule', icon: 'mdi:calendar-month', label: 'Schedule', path: '/schedule' },
+    { id: 'quests', icon: 'mdi:sword-cross', label: 'Quests', badge: 3, path: '/quests' },
+    { id: 'leaderboard', icon: 'mdi:trophy-outline', label: 'Leaderboard', path: '/leaderboard' },
 ];
 
-const SECONDARY_ITEMS: NavItem[] = [
-    { icon: 'mdi:trophy-outline', label: 'Leaderboard', path: '/leaderboard', shortcut: '6' },
-    { icon: 'mdi:sword', label: 'Duels', path: '/duel', shortcut: '7' },
-    { icon: 'mdi:shield-sword', label: 'Guild', path: '/guild', shortcut: '8' },
-    { icon: 'mdi:book-open-page-variant', label: 'Guide', path: '/guide', shortcut: 'G' },
+const HUBS: HubItem[] = [
+    { icon: 'mdi:view-dashboard', label: 'Home', path: '/dashboard' },
+    { icon: 'mdi:shield-sword', label: 'Guild', path: '/guild' },
+    { icon: 'mdi:crosshairs-gps', label: 'Arena', path: '/duel' },
 ];
 
-const BOTTOM_ITEMS: NavItem[] = [
-    { icon: 'mdi:account-circle-outline', label: 'Profile', path: '/profile', shortcut: '9' },
-    { icon: 'mdi:cog-outline', label: 'Settings', path: '/settings', shortcut: '0' },
-];
-
-// Mobile bottom bar shows 5 key items
-const MOBILE_ITEMS: NavItem[] = [
-    NAV_ITEMS[0], // Dashboard
-    NAV_ITEMS[2], // Quests
-    NAV_ITEMS[4], // Study Room
-    SECONDARY_ITEMS[2], // Guild
-    BOTTOM_ITEMS[0], // Profile
+// Mobile bottom bar shows key items
+const MOBILE_ITEMS: HubItem[] = [
+    { icon: 'mdi:view-dashboard', label: 'Home', path: '/dashboard' },
+    { icon: 'mdi:sword-cross', label: 'Quests', path: '/quests' },
+    { icon: 'mdi:desk-lamp', label: 'Study', path: '/study-room' },
+    { icon: 'mdi:shield-sword', label: 'Guild', path: '/guild' },
+    { icon: 'mdi:account-circle-outline', label: 'Profile', path: '/profile' },
 ];
 
 export default function Sidebar() {
     const pathname = usePathname();
-    const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+    const [isEditingTools, setIsEditingTools] = useState(false);
+    const [activeTools, setActiveTools] = useState<ToolId[]>(['notes', 'schedule', 'quests']);
 
-    const allItems = [...NAV_ITEMS, ...SECONDARY_ITEMS, ...BOTTOM_ITEMS];
+    const visibleTools = ALL_TOOLS.filter((tool) => activeTools.includes(tool.id));
 
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            const target = e.target as HTMLElement;
-            if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
-            const item = allItems.find(i => i.shortcut === e.key);
-            if (item) window.location.href = item.path;
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, []);
+    const toggleTool = (id: ToolId) => {
+        setActiveTools((prev) =>
+            prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]
+        );
+    };
 
     const isActive = (path: string) => pathname.startsWith(path);
-
-    const renderItem = (item: NavItem, index: number) => (
-        <Link key={item.path} href={item.path}
-            className={`${styles.navItem} ${isActive(item.path) ? styles.active : ''}`}
-            onMouseEnter={() => setHoveredIndex(index)}
-            onMouseLeave={() => setHoveredIndex(null)}>
-            <div className={styles.iconWrap}>
-                <Icon icon={item.icon} width={20} height={20} />
-                {isActive(item.path) && <div className={styles.activePill} />}
-            </div>
-            <span className={styles.label}>{item.label}</span>
-            <span className={styles.shortcutBadge}>{item.shortcut}</span>
-        </Link>
-    );
 
     return (
         <>
             {/* Desktop sidebar */}
             <nav className={styles.sidebar}>
+                {/* Gradient overlay */}
+                <div className={styles.gradientOverlay} />
+
+                {/* Logo */}
                 <div className={styles.logo}>
-                    <Icon icon="mdi:school" width={24} height={24} />
+                    <div className={styles.logoIcon}>
+                        <Icon icon="mdi:gamepad-variant" width={22} height={22} />
+                    </div>
                     <span className={styles.logoText}>Studium</span>
                 </div>
 
-                <div className={styles.mainNav}>
-                    {NAV_ITEMS.map((item, i) => renderItem(item, i))}
+                {/* Scrollable nav area */}
+                <div className={styles.navScroll}>
+                    {/* Hubs Section */}
+                    <div className={styles.sectionHeader}>
+                        <span>Hubs</span>
+                    </div>
+                    <div className={styles.navGroup}>
+                        {HUBS.map((item) => (
+                            <Link
+                                key={item.path}
+                                href={item.path}
+                                className={`${styles.navItem} ${isActive(item.path) ? styles.active : ''}`}
+                            >
+                                {isActive(item.path) && <div className={styles.activePill} />}
+                                <span className={styles.iconWrap}>
+                                    <Icon icon={item.icon} width={20} height={20} />
+                                </span>
+                                <span className={styles.label}>{item.label}</span>
+                            </Link>
+                        ))}
+                    </div>
+
+                    <div className={styles.divider} />
+
+                    {/* Tools Section */}
+                    <div className={styles.sectionHeader}>
+                        <span>Tools</span>
+                        <button
+                            className={`${styles.editBtn} ${isEditingTools ? styles.editBtnActive : ''}`}
+                            onClick={() => setIsEditingTools(!isEditingTools)}
+                        >
+                            <Icon
+                                icon={isEditingTools ? 'mdi:check' : 'mdi:pencil-outline'}
+                                width={isEditingTools ? 14 : 12}
+                                height={isEditingTools ? 14 : 12}
+                            />
+                        </button>
+                    </div>
+                    <div className={styles.navGroup}>
+                        {visibleTools.map((item) => (
+                            <Link
+                                key={item.path}
+                                href={isEditingTools ? '#' : item.path}
+                                className={`${styles.navItem} ${isActive(item.path) && !isEditingTools ? styles.active : ''} ${isEditingTools ? styles.dimmed : ''}`}
+                                onClick={(e) => isEditingTools && e.preventDefault()}
+                            >
+                                {isActive(item.path) && !isEditingTools && <div className={styles.activePill} />}
+                                <span className={styles.iconWrap}>
+                                    <Icon icon={item.icon} width={20} height={20} />
+                                </span>
+                                <span className={styles.label}>{item.label}</span>
+                                {item.badge && !isEditingTools && (
+                                    <span className={styles.badge}>{item.badge}</span>
+                                )}
+                            </Link>
+                        ))}
+                    </div>
+
+                    {/* Edit Tools Panel */}
+                    {isEditingTools && (
+                        <div className={styles.editPanel}>
+                            <span className={styles.editPanelTitle}>Available Tools</span>
+                            {ALL_TOOLS.map((tool) => {
+                                const isSelected = activeTools.includes(tool.id);
+                                return (
+                                    <button
+                                        key={`edit-${tool.id}`}
+                                        className={styles.editToolRow}
+                                        onClick={() => toggleTool(tool.id)}
+                                    >
+                                        <div className={styles.editToolInfo}>
+                                            <Icon
+                                                icon={tool.icon}
+                                                width={16}
+                                                height={16}
+                                                className={isSelected ? styles.editToolIconActive : styles.editToolIcon}
+                                            />
+                                            <span className={isSelected ? styles.editToolLabelActive : styles.editToolLabel}>
+                                                {tool.label}
+                                            </span>
+                                        </div>
+                                        <div className={`${styles.editCheckbox} ${isSelected ? styles.editCheckboxActive : ''}`}>
+                                            {isSelected && <Icon icon="mdi:check" width={12} height={12} />}
+                                        </div>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
                 </div>
 
-                <div className={styles.divider} />
+                {/* Bottom section */}
+                <div className={styles.bottomSection}>
+                    <Link
+                        href="/settings"
+                        className={`${styles.navItem} ${isActive('/settings') ? styles.active : ''}`}
+                    >
+                        <span className={styles.iconWrap}>
+                            <Icon icon="mdi:cog-outline" width={20} height={20} />
+                        </span>
+                        <span className={styles.label}>Settings</span>
+                    </Link>
 
-                <div className={styles.secondaryNav}>
-                    {SECONDARY_ITEMS.map((item, i) => renderItem(item, NAV_ITEMS.length + i))}
-                </div>
-
-                <div className={styles.spacer} />
-
-                <div className={styles.bottomNav}>
-                    {BOTTOM_ITEMS.map((item, i) => renderItem(item, NAV_ITEMS.length + SECONDARY_ITEMS.length + i))}
+                    <div className={styles.profileRow}>
+                        <div className={styles.profileAvatar}>
+                            <img
+                                src="https://api.dicebear.com/7.x/avataaars/svg?seed=Abyasa&backgroundColor=transparent"
+                                alt="Avatar"
+                            />
+                        </div>
+                        <div className={styles.profileInfo}>
+                            <div className={styles.profileName}>Abyasa Wedha</div>
+                            <div className={styles.profileLevel}>Lv.7 Mage</div>
+                        </div>
+                    </div>
                 </div>
             </nav>
 
             {/* Mobile bottom tab bar */}
             <nav className={styles.mobileBar}>
-                {MOBILE_ITEMS.map(item => (
-                    <Link key={item.path} href={item.path}
-                        className={`${styles.mobileTab} ${isActive(item.path) ? styles.mobileActive : ''}`}>
+                {MOBILE_ITEMS.map((item) => (
+                    <Link
+                        key={item.path}
+                        href={item.path}
+                        className={`${styles.mobileTab} ${isActive(item.path) ? styles.mobileActive : ''}`}
+                    >
                         <Icon icon={item.icon} width={22} height={22} />
                         <span>{item.label}</span>
                     </Link>

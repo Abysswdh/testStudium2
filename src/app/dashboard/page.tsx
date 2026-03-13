@@ -1,24 +1,120 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Icon } from '@iconify/react';
 import Link from 'next/link';
-import { getProfile, getQuests, getNotes, getEnergy, getTodayStudyMinutes, getXPForLevel, updateStreak, getWidgetConfig, setWidgetConfig } from '@/lib/store';
+import { getProfile, getQuests, getNotes, getEnergy, getTodayStudyMinutes, getXPForLevel, updateStreak, getEvents, getWidgetConfig, setWidgetConfig } from '@/lib/store';
 import { formatStudyTime, getEnergyStatus, getLevelTitle } from '@/lib/gamification';
-import { useConsoleNavigation } from '@/hooks/useConsoleNavigation';
 import styles from './page.module.css';
 
-const ALL_WIDGETS = [
-    { key: 'level', label: 'Level Progress', icon: 'mdi:star-four-points' },
-    { key: 'streak', label: 'Streak', icon: 'mdi:fire' },
-    { key: 'energy', label: 'Energy', icon: 'mdi:battery-high' },
-    { key: 'study', label: 'Study Today', icon: 'mdi:timer-outline' },
-    { key: 'quests', label: 'Active Quests', icon: 'mdi:sword-cross' },
-    { key: 'notes', label: 'Recent Notes', icon: 'mdi:notebook-edit-outline' },
-    { key: 'quickActions', label: 'Quick Actions', icon: 'mdi:lightning-bolt' },
-    { key: 'weeklyProgress', label: 'Weekly Progress', icon: 'mdi:chart-bar' },
-    { key: 'schedule', label: 'Upcoming Events', icon: 'mdi:calendar-month' },
+// ── Widget Definitions ──
+interface WidgetDef {
+    id: string;
+    label: string;
+    icon: string;
+    iconColor: string;
+    path: string;
+    getMeta: (ctx: DashboardContext) => string;
+    getDetail: (ctx: DashboardContext) => string;
+}
+
+interface DashboardContext {
+    notesCount: number;
+    eventsCount: number;
+    questsCount: number;
+    energy: number;
+    studyMinutes: number;
+}
+
+const ALL_WIDGETS: WidgetDef[] = [
+    {
+        id: 'notes',
+        label: 'Take Notes',
+        icon: 'mdi:notebook-edit-outline',
+        iconColor: '#10B981',
+        path: '/notes',
+        getMeta: (ctx) => `${ctx.notesCount} notes`,
+        getDetail: (ctx) => 'Create and organize your study notes. Earn +10 XP per note.',
+    },
+    {
+        id: 'schedules',
+        label: 'Schedules',
+        icon: 'mdi:calendar-month',
+        iconColor: '#3B82F6',
+        path: '/schedule',
+        getMeta: (ctx) => `${ctx.eventsCount} events today`,
+        getDetail: (ctx) => 'Plan your study sessions, deadlines, and breaks.',
+    },
+    {
+        id: 'quests',
+        label: 'Quest',
+        icon: 'mdi:sword-cross',
+        iconColor: '#8B5CF6',
+        path: '/quests',
+        getMeta: (ctx) => `${ctx.questsCount} active`,
+        getDetail: (ctx) => 'Complete quests to earn XP and level up your character.',
+    },
+    {
+        id: 'focus',
+        label: 'Focus Mode',
+        icon: 'mdi:crosshairs-gps',
+        iconColor: '#F43F5E',
+        path: '/study-room',
+        getMeta: (ctx) => `${formatStudyTime(ctx.studyMinutes)} today`,
+        getDetail: (ctx) => 'Start a Pomodoro session. Earn XP and consume Energy.',
+    },
+    {
+        id: 'guild',
+        label: 'Guild',
+        icon: 'mdi:shield-sword',
+        iconColor: '#F59E0B',
+        path: '/guild',
+        getMeta: () => 'Community hub',
+        getDetail: () => 'Join your guild, compete in rankings, and chat with friends.',
+    },
+    {
+        id: 'arena',
+        label: 'Arena',
+        icon: 'mdi:trophy-outline',
+        iconColor: '#EF4444',
+        path: '/duel',
+        getMeta: () => 'Competitive modes',
+        getDetail: () => 'Challenge others in 1v1 matches and competitive study modes.',
+    },
 ];
+
+type WidgetSize = 'sm' | 'md' | 'lg';
+
+interface WidgetState {
+    id: string;
+    enabled: boolean;
+    size: WidgetSize;
+}
+
+function getDefaultWidgets(): WidgetState[] {
+    return [
+        { id: 'notes', enabled: true, size: 'md' },
+        { id: 'schedules', enabled: true, size: 'md' },
+        { id: 'quests', enabled: true, size: 'md' },
+        { id: 'focus', enabled: true, size: 'sm' },
+        { id: 'guild', enabled: false, size: 'sm' },
+        { id: 'arena', enabled: false, size: 'sm' },
+    ];
+}
+
+function loadWidgetStates(): WidgetState[] {
+    if (typeof window === 'undefined') return getDefaultWidgets();
+    try {
+        const raw = localStorage.getItem('studium_home_widgets');
+        if (raw) return JSON.parse(raw);
+    } catch { }
+    return getDefaultWidgets();
+}
+
+function saveWidgetStates(states: WidgetState[]) {
+    if (typeof window === 'undefined') return;
+    try { localStorage.setItem('studium_home_widgets', JSON.stringify(states)); } catch { }
+}
 
 export default function DashboardPage() {
     const [profile, setProfile] = useState<ReturnType<typeof getProfile>>(null);
@@ -26,9 +122,15 @@ export default function DashboardPage() {
     const [studyMinutes, setStudyMinutes] = useState(0);
     const [activeQuests, setActiveQuests] = useState<ReturnType<typeof getQuests>>([]);
     const [recentNotes, setRecentNotes] = useState<ReturnType<typeof getNotes>>([]);
+    const [events, setEvents] = useState<ReturnType<typeof getEvents>>([]);
     const [mounted, setMounted] = useState(false);
+    const [focusedSection, setFocusedSection] = useState(0);
+    const [focusedItem, setFocusedItem] = useState(0);
     const [showCustomize, setShowCustomize] = useState(false);
-    const [widgets, setWidgets] = useState<string[]>([]);
+    const [widgetStates, setWidgetStates] = useState<WidgetState[]>(getDefaultWidgets());
+
+    const sectionsRef = useRef<(HTMLDivElement | null)[]>([]);
+    const SECTION_COUNT = 2; // goals, home activities
 
     useEffect(() => {
         updateStreak();
@@ -36,260 +138,367 @@ export default function DashboardPage() {
         setProfile(p);
         setEnergy(getEnergy());
         setStudyMinutes(getTodayStudyMinutes());
-        setActiveQuests(getQuests().filter(q => q.status === 'active').slice(0, 4));
-        setRecentNotes(getNotes().slice(0, 3));
-        setWidgets(getWidgetConfig());
+        setActiveQuests(getQuests().filter(q => q.status === 'active' || q.status === 'in-progress').slice(0, 5));
+        setRecentNotes(getNotes().slice(0, 4));
+        setEvents(getEvents().slice(0, 3));
+        setWidgetStates(loadWidgetStates());
         setMounted(true);
     }, []);
 
-    const { getItemProps, containerRef } = useConsoleNavigation({
-        gridColumns: 4, itemCount: widgets.length,
-        onSelect: (i) => {
-            if (widgets[i] === 'quests') window.location.href = '/quests';
-            if (widgets[i] === 'notes') window.location.href = '/notes';
-        },
-    });
+    // Console-style keyboard navigation
+    const handleKeyDown = useCallback((e: KeyboardEvent) => {
+        const target = e.target as HTMLElement;
+        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
+        if (showCustomize) return;
 
-    const toggleWidget = (key: string) => {
-        const next = widgets.includes(key)
-            ? widgets.filter(w => w !== key)
-            : [...widgets, key];
-        setWidgets(next);
-        setWidgetConfig(next);
-    };
+        switch (e.key) {
+            case 'ArrowDown':
+            case 's':
+                e.preventDefault();
+                setFocusedSection(prev => {
+                    const next = Math.min(prev + 1, SECTION_COUNT - 1);
+                    sectionsRef.current[next]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    return next;
+                });
+                break;
+            case 'ArrowUp':
+            case 'w':
+                e.preventDefault();
+                setFocusedSection(prev => {
+                    const next = Math.max(prev - 1, 0);
+                    sectionsRef.current[next]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    return next;
+                });
+                break;
+            case 'ArrowRight':
+            case 'd':
+                e.preventDefault();
+                setFocusedItem(prev => prev + 1);
+                break;
+            case 'ArrowLeft':
+            case 'a':
+                e.preventDefault();
+                setFocusedItem(prev => Math.max(prev - 1, 0));
+                break;
+            case 'Escape':
+                setShowCustomize(false);
+                break;
+        }
+    }, [showCustomize]);
+
+    useEffect(() => {
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [handleKeyDown]);
 
     if (!mounted || !profile) return null;
 
     const xpForLevel = getXPForLevel(profile.level);
-    const xpPercent = Math.round((profile.xp / xpForLevel) * 100);
-    const energyStatus = getEnergyStatus(energy);
-    const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const weekData = [45, 30, 60, 25, 80, 20, studyMinutes || 0];
+    const totalQuests = activeQuests.length;
 
-    const renderWidget = (key: string, idx: number) => {
-        switch (key) {
-            case 'level':
-                return (
-                    <div className={`${styles.widget} ${styles.widgetAccent}`} {...getItemProps(idx)} key={key}>
-                        <div className={styles.wHead}>
-                            <Icon icon="mdi:star-four-points" width={16} />
-                            <span>Level {profile.level}</span>
-                        </div>
-                        <div className={styles.levelRow}>
-                            <div className={styles.levelCircle}>
-                                <svg viewBox="0 0 80 80">
-                                    <circle cx="40" cy="40" r="34" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="5" />
-                                    <circle cx="40" cy="40" r="34" fill="none" stroke="white" strokeWidth="5"
-                                        strokeDasharray={`${xpPercent * 2.14} ${214 - xpPercent * 2.14}`}
-                                        strokeDashoffset="53" strokeLinecap="round"
-                                        style={{ transition: 'stroke-dasharray 0.8s ease' }} />
-                                </svg>
-                                <span className={styles.levelNum}>{profile.level}</span>
-                            </div>
-                            <div className={styles.levelInfo}>
-                                <span className={styles.levelTitle}>{getLevelTitle(profile.level)}</span>
-                                <span className={styles.levelXp}>{profile.xp}/{xpForLevel} XP</span>
-                                <div className={styles.xpBarInline}>
-                                    <div className={styles.xpFillInline} style={{ width: `${xpPercent}%` }} />
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                );
-            case 'streak':
-                return (
-                    <div className={styles.widget} {...getItemProps(idx)} key={key}>
-                        <div className={styles.wHead}>
-                            <Icon icon="mdi:fire" width={16} style={{ color: '#EF4444' }} />
-                            <span>Streak</span>
-                        </div>
-                        <div className={styles.statBig}>
-                            <span className={styles.statNum}>{profile.streak}</span>
-                            <span className={styles.statUnit}>days</span>
-                        </div>
-                        <p className={styles.wMeta}>Best: {profile.longestStreak} days</p>
-                    </div>
-                );
-            case 'energy':
-                return (
-                    <div className={styles.widget} {...getItemProps(idx)} key={key}>
-                        <div className={styles.wHead}>
-                            <Icon icon={energyStatus.icon} width={16} style={{ color: energyStatus.color }} />
-                            <span>Energy</span>
-                        </div>
-                        <div className={styles.statBig}>
-                            <span className={styles.statNum} style={{ color: energyStatus.color }}>{energy}</span>
-                            <span className={styles.statUnit}>%</span>
-                        </div>
-                        <div className={styles.barLarge}>
-                            <div className={styles.barFill} style={{ width: `${energy}%`, background: energyStatus.color }} />
-                        </div>
-                        <p className={styles.wMeta}>{energyStatus.label}</p>
-                    </div>
-                );
-            case 'study':
-                return (
-                    <div className={styles.widget} {...getItemProps(idx)} key={key}>
-                        <div className={styles.wHead}>
-                            <Icon icon="mdi:timer-outline" width={16} style={{ color: '#58CC02' }} />
-                            <span>Study Today</span>
-                        </div>
-                        <div className={styles.statBig}>
-                            <span className={styles.statNum}>{formatStudyTime(studyMinutes) || '0m'}</span>
-                        </div>
-                        <Link href="/study-room" className={styles.wAction}>
-                            <Icon icon="mdi:play-circle" width={14} /> Start Session
-                        </Link>
-                    </div>
-                );
-            case 'quests':
-                return (
-                    <div className={`${styles.widget} ${styles.widgetWide}`} {...getItemProps(idx)} key={key}>
-                        <div className={styles.wHead}>
-                            <Icon icon="mdi:sword-cross" width={16} style={{ color: 'var(--color-primary)' }} />
-                            <span>Active Quests</span>
-                            <Link href="/quests" className={styles.viewAll}>View All</Link>
-                        </div>
-                        {activeQuests.length > 0 ? (
-                            <div className={styles.questList}>
-                                {activeQuests.map(q => (
-                                    <Link href={`/quests/${q.id}`} key={q.id} className={styles.questItem}>
-                                        <div className={styles.questInfo}>
-                                            <span className={styles.questTitle}>{q.title}</span>
-                                            <span className={styles.questXP}>+{q.xpReward} XP</span>
-                                        </div>
-                                        <div className={styles.questProgress}>
-                                            <div className={styles.questFill} style={{ width: `${q.progress}%` }} />
-                                        </div>
-                                    </Link>
-                                ))}
-                            </div>
-                        ) : (
-                            <div className={styles.empty}>
-                                <Icon icon="mdi:map-marker-question" width={24} />
-                                <p>No active quests</p>
-                                <Link href="/quests" className={styles.wAction}>
-                                    <Icon icon="mdi:plus" width={14} /> New Quest
-                                </Link>
-                            </div>
-                        )}
-                    </div>
-                );
-            case 'notes':
-                return (
-                    <div className={styles.widget} {...getItemProps(idx)} key={key}>
-                        <div className={styles.wHead}>
-                            <Icon icon="mdi:notebook-edit-outline" width={16} style={{ color: '#FF9500' }} />
-                            <span>Notes</span>
-                            <Link href="/notes" className={styles.viewAll}>All</Link>
-                        </div>
-                        {recentNotes.length > 0 ? (
-                            <div className={styles.noteList}>
-                                {recentNotes.map(n => (
-                                    <Link href={`/notes/${n.id}`} key={n.id} className={styles.noteItem}>
-                                        <div className={styles.noteDot} style={{ background: n.color }} />
-                                        <span>{n.title}</span>
-                                    </Link>
-                                ))}
-                            </div>
-                        ) : (
-                            <div className={styles.empty}>
-                                <Icon icon="mdi:note-plus-outline" width={20} />
-                                <p>No notes yet</p>
-                            </div>
-                        )}
-                    </div>
-                );
-            case 'quickActions':
-                return (
-                    <div className={styles.widget} {...getItemProps(idx)} key={key}>
-                        <div className={styles.wHead}>
-                            <Icon icon="mdi:lightning-bolt" width={16} style={{ color: '#FF9500' }} />
-                            <span>Quick Actions</span>
-                        </div>
-                        <div className={styles.actionGrid}>
-                            <Link href="/notes" className={styles.actionBtn}>
-                                <Icon icon="mdi:note-plus-outline" width={18} /><span>Note</span>
-                            </Link>
-                            <Link href="/quests" className={styles.actionBtn}>
-                                <Icon icon="mdi:plus-circle-outline" width={18} /><span>Quest</span>
-                            </Link>
-                            <Link href="/study-room" className={styles.actionBtn}>
-                                <Icon icon="mdi:timer-play" width={18} /><span>Focus</span>
-                            </Link>
-                            <Link href="/schedule" className={styles.actionBtn}>
-                                <Icon icon="mdi:calendar-plus" width={18} /><span>Event</span>
-                            </Link>
-                        </div>
-                    </div>
-                );
-            case 'weeklyProgress':
-                return (
-                    <div className={`${styles.widget} ${styles.widgetWide}`} {...getItemProps(idx)} key={key}>
-                        <div className={styles.wHead}>
-                            <Icon icon="mdi:chart-bar" width={16} style={{ color: 'var(--color-primary)' }} />
-                            <span>Weekly Progress</span>
-                        </div>
-                        <div className={styles.chart}>
-                            {weekDays.map((day, i) => (
-                                <div key={day} className={styles.chartCol}>
-                                    <div className={styles.chartBarWrap}>
-                                        <div className={styles.chartBar} style={{
-                                            height: `${Math.min(100, (weekData[i] / 90) * 100)}%`,
-                                            background: i === 6 ? 'var(--color-primary)' : 'var(--color-primary-light)',
-                                            opacity: i === 6 ? 1 : 0.5,
-                                        }} />
-                                    </div>
-                                    <span className={styles.chartLabel}>{day}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                );
-            default:
-                return null;
-        }
+    // Activity heatmap — mock last 12 weeks (same as profile page)
+    const heatmapData: number[] = [];
+    for (let i = 0; i < 84; i++) {
+        heatmapData.push(Math.random() > 0.4 ? Math.floor(Math.random() * 4) : 0);
+    }
+
+    const ctx: DashboardContext = {
+        notesCount: recentNotes.length,
+        eventsCount: events.length,
+        questsCount: totalQuests,
+        energy,
+        studyMinutes,
     };
 
+    // Widget management
+    const enabledWidgets = widgetStates.filter(w => w.enabled);
+
+    const toggleWidget = (id: string) => {
+        setWidgetStates(prev => {
+            const next = prev.map(w => w.id === id ? { ...w, enabled: !w.enabled } : w);
+            saveWidgetStates(next);
+            return next;
+        });
+    };
+
+    const setWidgetSize = (id: string, size: WidgetSize) => {
+        setWidgetStates(prev => {
+            const next = prev.map(w => w.id === id ? { ...w, size } : w);
+            saveWidgetStates(next);
+            return next;
+        });
+    };
+
+    const moveWidget = (id: string, direction: 'left' | 'right') => {
+        setWidgetStates(prev => {
+            const idx = prev.findIndex(w => w.id === id);
+            if (idx === -1) return prev;
+            const newIdx = direction === 'left' ? idx - 1 : idx + 1;
+            if (newIdx < 0 || newIdx >= prev.length) return prev;
+            const next = [...prev];
+            [next[idx], next[newIdx]] = [next[newIdx], next[idx]];
+            saveWidgetStates(next);
+            return next;
+        });
+    };
+
+    const sizeClass = (size: WidgetSize) => {
+        if (size === 'lg') return styles.widgetLg;
+        if (size === 'md') return styles.widgetMd;
+        return styles.widgetSm;
+    };
+
+    // Mock arena match streak
+    const matchStreak = 0;
+
     return (
-        <div className={styles.dashboard} ref={containerRef}>
-            <div className={styles.greeting}>
-                <div>
-                    <h2 className={styles.greetText}>
-                        Welcome back, <span className={styles.nameHighlight}>{profile.name}</span>
-                    </h2>
-                    <p className={styles.greetSub}>{getLevelTitle(profile.level)} · Level {profile.level}</p>
-                </div>
-                <div className={styles.greetRight}>
-                    <div className={styles.dateBox}>
-                        <Icon icon="mdi:calendar-today" width={14} />
-                        {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+        <div className={styles.dashboard}>
+            {/* ── Inline Top Stats ── */}
+            <div className={styles.inlineTopbar}>
+                <div />
+                <div className={styles.topStats}>
+                    <div className={styles.topStatItem}>
+                        <Icon icon="mdi:fire" width={14} style={{ color: profile.streak > 0 ? '#EF4444' : 'var(--text-tertiary)' }} />
+                        <span>{profile.streak} Days</span>
                     </div>
-                    <button className={styles.customizeBtn} onClick={() => setShowCustomize(!showCustomize)}>
-                        <Icon icon="mdi:tune-variant" width={16} />
+                    <div className={styles.topStatItem}>
+                        <Icon icon="mdi:star-four-points" width={14} style={{ color: 'var(--color-xp)' }} />
+                        <span>{profile.totalXP.toLocaleString()} xp</span>
+                    </div>
+                    <div className={styles.topStatItem}>
+                        <span>{new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}</span>
+                    </div>
+                </div>
+            </div>
+
+            {/* ═══════ Section 1: Goals ═══════ */}
+            <div
+                className={styles.goalsSection}
+                ref={el => { sectionsRef.current[0] = el; }}
+                data-section-focused={focusedSection === 0 || undefined}
+            >
+                <div className={styles.goalsGrid}>
+                    {/* Hero Card (left) */}
+                    <div className={styles.heroCard}>
+                        <div className={styles.heroCardTop}>
+                            <div>
+                                <h1 className={styles.heroTitle}>
+                                    Welcome Home,<br />{profile.name}!
+                                </h1>
+                                <div className={styles.heroMeta}>
+                                    <span>
+                                        <Icon icon="mdi:checkbox-marked-circle-outline" width={14} style={{ color: 'var(--color-success)' }} />
+                                        {totalQuests} Quest{totalQuests !== 1 ? 's' : ''} today
+                                    </span>
+                                    <span>
+                                        <Icon icon="mdi:calendar-today" width={14} style={{ color: 'var(--color-primary)' }} />
+                                        {events.length} Event{events.length !== 1 ? 's' : ''}
+                                    </span>
+                                </div>
+                                <div className={styles.heroStreak}>
+                                    <Icon icon="mdi:fire" width={14} />
+                                    {profile.streak} day streak
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Activity Heatmap */}
+                        <div className={styles.heatmapWrap}>
+                            <div className={styles.heatmap}>
+                                {heatmapData.map((val, i) => (
+                                    <div key={i} className={styles.heatmapCell} style={{
+                                        background: val === 0 ? 'var(--bg-input)' :
+                                            val === 1 ? 'rgba(59,130,246,0.15)' :
+                                                val === 2 ? 'rgba(59,130,246,0.35)' :
+                                                    'rgba(59,130,246,0.65)',
+                                    }} />
+                                ))}
+                            </div>
+                            <div className={styles.heatmapLegend}>
+                                <span>Less</span>
+                                <div className={styles.heatmapLegendCell} style={{ background: 'var(--bg-input)' }} />
+                                <div className={styles.heatmapLegendCell} style={{ background: 'rgba(59,130,246,0.15)' }} />
+                                <div className={styles.heatmapLegendCell} style={{ background: 'rgba(59,130,246,0.35)' }} />
+                                <div className={styles.heatmapLegendCell} style={{ background: 'rgba(59,130,246,0.65)' }} />
+                                <span>More</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Right Column: Quick Tiles */}
+                    <div className={styles.tilesColumn}>
+                        <Link
+                            href="/notes"
+                            className={`${styles.quickTile} ${focusedSection === 0 && focusedItem === 0 ? styles.quickTileFocused : ''}`}
+                        >
+                            <div className={styles.quickTileIcon} style={{ background: 'rgba(16,185,129,0.08)' }}>
+                                <Icon icon="mdi:notebook-edit-outline" width={20} style={{ color: '#10B981' }} />
+                            </div>
+                            <div className={styles.quickTileInfo}>
+                                <span className={styles.quickTileLabel}>Take Notes</span>
+                                <span className={styles.quickTileMeta}>{recentNotes.length} notes · +Mana</span>
+                            </div>
+                        </Link>
+
+                        <Link
+                            href="/schedule"
+                            className={`${styles.quickTile} ${focusedSection === 0 && focusedItem === 1 ? styles.quickTileFocused : ''}`}
+                        >
+                            <div className={styles.quickTileIcon} style={{ background: 'rgba(59,130,246,0.08)' }}>
+                                <Icon icon="mdi:calendar-month" width={20} style={{ color: 'var(--color-primary)' }} />
+                            </div>
+                            <div className={styles.quickTileInfo}>
+                                <span className={styles.quickTileLabel}>Calendar</span>
+                                <span className={styles.quickTileMeta}>{events.length} events today</span>
+                            </div>
+                        </Link>
+
+                        <Link
+                            href="/study-room"
+                            className={`${styles.quickTile} ${focusedSection === 0 && focusedItem === 2 ? styles.quickTileFocused : ''}`}
+                        >
+                            <div className={styles.quickTileIcon} style={{ background: 'rgba(244,63,94,0.08)' }}>
+                                <Icon icon="mdi:crosshairs-gps" width={20} style={{ color: '#F43F5E' }} />
+                            </div>
+                            <div className={styles.quickTileInfo}>
+                                <span className={styles.quickTileLabel}>Focus Mode</span>
+                                <span className={styles.quickTileMeta}>Pomodoro · +Energy</span>
+                            </div>
+                        </Link>
+
+                        <Link
+                            href="/duel"
+                            className={`${styles.matchStreakTile} ${focusedSection === 0 && focusedItem === 3 ? styles.quickTileFocused : ''}`}
+                        >
+                            <div className={styles.matchStreakIcon}>
+                                <Icon icon="mdi:sword-cross" width={20} />
+                            </div>
+                            <div className={styles.matchStreakInfo}>
+                                <span className={styles.matchStreakLabel}>Daily match streak</span>
+                                <span className={styles.matchStreakValue}>
+                                    {matchStreak > 0 ? `${matchStreak} win streak 🔥` : 'No matches yet'}
+                                </span>
+                            </div>
+                        </Link>
+                    </div>
+                </div>
+            </div>
+
+            {/* ═══════ Section 2: Home Activities ═══════ */}
+            <div
+                className={styles.activitiesSection}
+                ref={el => { sectionsRef.current[1] = el; }}
+                data-section-focused={focusedSection === 1 || undefined}
+            >
+                <div className={styles.activitiesHeader}>
+                    <h2 className={styles.activitiesTitle}>Home Activities</h2>
+                    <button className={styles.customizeBtn} onClick={() => setShowCustomize(true)}>
+                        <Icon icon="mdi:tune-variant" width={14} />
+                        Customize
+                    </button>
+                </div>
+
+                <div className={styles.widgetRow}>
+                    {enabledWidgets.map((ws, i) => {
+                        const def = ALL_WIDGETS.find(w => w.id === ws.id);
+                        if (!def) return null;
+                        const isFocused = focusedSection === 1 && focusedItem === i;
+                        return (
+                            <Link
+                                key={ws.id}
+                                href={def.path}
+                                className={`${styles.widgetCard} ${sizeClass(ws.size)} ${isFocused ? styles.widgetCardFocused : ''}`}
+                            >
+                                <div className={styles.widgetCardIcon}>
+                                    <Icon icon={def.icon} width={28} style={{ color: def.iconColor }} />
+                                </div>
+                                <span className={styles.widgetCardLabel}>{def.label}</span>
+                                <span className={styles.widgetCardMeta}>{def.getMeta(ctx)}</span>
+                                <span className={styles.widgetCardDetail}>{def.getDetail(ctx)}</span>
+                            </Link>
+                        );
+                    })}
+                    <button className={styles.widgetMore} onClick={() => setShowCustomize(true)} title="Add more widgets">
+                        …
                     </button>
                 </div>
             </div>
 
+            {/* ═══════ Customize Modal ═══════ */}
             {showCustomize && (
-                <div className={styles.customizePanel}>
-                    <p className={styles.customizeTitle}>Customize Widgets</p>
-                    <div className={styles.customizeGrid}>
-                        {ALL_WIDGETS.map(w => (
-                            <button key={w.key} className={`${styles.customizeItem} ${widgets.includes(w.key) ? styles.customizeActive : ''}`}
-                                onClick={() => toggleWidget(w.key)}>
-                                <Icon icon={w.icon} width={16} />
-                                <span>{w.label}</span>
-                                {widgets.includes(w.key) && <Icon icon="mdi:check" width={14} className={styles.checkIcon} />}
+                <div className={styles.modalOverlay} onClick={(e) => {
+                    if (e.target === e.currentTarget) setShowCustomize(false);
+                }}>
+                    <div className={styles.modalPanel}>
+                        <div className={styles.modalHeader}>
+                            <span className={styles.modalTitle}>Customize Home Activities</span>
+                            <button className={styles.modalClose} onClick={() => setShowCustomize(false)}>
+                                <Icon icon="mdi:close" width={16} />
                             </button>
-                        ))}
+                        </div>
+                        <div className={styles.modalBody}>
+                            {widgetStates.map((ws, i) => {
+                                const def = ALL_WIDGETS.find(w => w.id === ws.id);
+                                if (!def) return null;
+                                return (
+                                    <div key={ws.id} className={styles.widgetConfigRow}>
+                                        <div className={styles.widgetConfigIcon} style={{ color: def.iconColor }}>
+                                            <Icon icon={def.icon} width={18} />
+                                        </div>
+                                        <div className={styles.widgetConfigInfo}>
+                                            <span className={styles.widgetConfigName}>{def.label}</span>
+                                        </div>
+                                        <div className={styles.widgetConfigActions}>
+                                            {/* Size selector */}
+                                            {ws.enabled && (
+                                                <div className={styles.sizeSelector}>
+                                                    {(['sm', 'md', 'lg'] as WidgetSize[]).map(size => (
+                                                        <button
+                                                            key={size}
+                                                            className={`${styles.sizeBtn} ${ws.size === size ? styles.sizeBtnActive : ''}`}
+                                                            onClick={() => setWidgetSize(ws.id, size)}
+                                                        >
+                                                            {size === 'sm' ? 'S' : size === 'md' ? 'M' : 'L'}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            )}
+
+                                            {/* Reorder buttons */}
+                                            {ws.enabled && (
+                                                <>
+                                                    <button
+                                                        className={styles.reorderBtn}
+                                                        onClick={() => moveWidget(ws.id, 'left')}
+                                                        disabled={i === 0}
+                                                        title="Move left"
+                                                    >
+                                                        <Icon icon="mdi:chevron-left" width={16} />
+                                                    </button>
+                                                    <button
+                                                        className={styles.reorderBtn}
+                                                        onClick={() => moveWidget(ws.id, 'right')}
+                                                        disabled={i === widgetStates.length - 1}
+                                                        title="Move right"
+                                                    >
+                                                        <Icon icon="mdi:chevron-right" width={16} />
+                                                    </button>
+                                                </>
+                                            )}
+
+                                            {/* Toggle */}
+                                            <button
+                                                className={`${styles.toggleBtn} ${ws.enabled ? styles.toggleBtnActive : ''}`}
+                                                onClick={() => toggleWidget(ws.id)}
+                                            />
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
                     </div>
                 </div>
             )}
-
-            <div className={styles.widgetGrid}>
-                {widgets.map((key, idx) => renderWidget(key, idx))}
-            </div>
         </div>
     );
 }

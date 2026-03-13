@@ -7,7 +7,13 @@
     flex: 1;
     margin-left: var(--sidebar-width);
     margin-top: var(--topbar-height);
-    min-height: calc(100vh - var(--topbar-height));
+    margin-bottom: 96px;
+    min-height: calc(100vh - var(--topbar-height) - 96px);
+}
+
+.main.noTopbar {
+    margin-top: 0;
+    min-height: calc(100vh - 96px);
 }
 
 .content {
@@ -20,7 +26,12 @@
 @media (max-width: 768px) {
     .main {
         margin-left: 0;
-        margin-bottom: 60px;
+        margin-bottom: 64px;
+        margin-top: var(--topbar-height);
+    }
+
+    .main.noTopbar {
+        margin-top: 0;
     }
 
     .content {

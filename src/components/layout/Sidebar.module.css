@@ -1,3 +1,7 @@
+/* ═══════════════════════════════════════════════════
+   Sidebar — Expandable with Hubs, Tools, Profile
+   ═══════════════════════════════════════════════════ */
+
 .sidebar {
     position: fixed;
     left: 0;
@@ -8,70 +12,158 @@
     border-right: 1px solid var(--border-light);
     display: flex;
     flex-direction: column;
-    padding: var(--space-3) 0;
+    justify-content: space-between;
+    padding: 20px 0 16px;
     z-index: 100;
     transition: width var(--transition-base);
     overflow: hidden;
 }
 
-.sidebar:hover {
+.sidebar:hover,
+.sidebar:focus-within {
     width: var(--sidebar-expanded);
 }
 
+/* Gradient overlay at bottom */
+.gradientOverlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, transparent 60%, rgba(0, 0, 0, 0.03));
+    pointer-events: none;
+}
+
+/* ── Logo ── */
 .logo {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-5);
-    margin-bottom: var(--space-4);
-    color: var(--color-primary);
-    font-weight: 800;
-    font-size: var(--font-size-md);
+    gap: 12px;
+    padding: 0 10px;
+    margin-bottom: 24px;
     white-space: nowrap;
+    position: relative;
+    z-index: 1;
+    cursor: pointer;
+}
+
+.logoIcon {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    border-radius: 14px;
+    background: var(--color-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    box-shadow: 0 0 16px rgba(59, 130, 246, 0.25);
+    flex-shrink: 0;
+    transition: transform var(--transition-fast);
+}
+
+.logoIcon:hover {
+    transform: scale(1.05);
 }
 
 .logoText {
+    font-weight: 800;
+    font-size: 18px;
+    color: var(--text-primary);
     opacity: 0;
-    transition: opacity var(--transition-fast);
+    transform: translateX(-8px);
+    transition: opacity var(--transition-fast), transform var(--transition-fast);
     letter-spacing: -0.5px;
 }
 
-.sidebar:hover .logoText {
+.sidebar:hover .logoText,
+.sidebar:focus-within .logoText {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+/* ── Section Headers ── */
+.sectionHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    padding: 0 12px;
+    margin-top: 12px;
+    margin-bottom: 4px;
+    opacity: 0;
+    transition: opacity var(--transition-fast);
+    white-space: nowrap;
+}
+
+.sidebar:hover .sectionHeader,
+.sidebar:focus-within .sectionHeader {
     opacity: 1;
 }
 
-.mainNav,
-.secondaryNav,
-.bottomNav {
+.editBtn {
+    padding: 3px;
+    color: var(--text-tertiary);
+    transition: color var(--transition-fast);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+}
+
+.editBtn:hover {
+    color: var(--color-primary);
+}
+
+.editBtnActive {
+    color: var(--color-primary);
+}
+
+/* ── Nav Scroll Area ── */
+.navScroll {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 0 8px;
+    position: relative;
+    z-index: 1;
+}
+
+.navScroll::-webkit-scrollbar {
+    width: 3px;
+}
+
+.navScroll::-webkit-scrollbar-thumb {
+    background: var(--border-medium);
+    border-radius: 99px;
+}
+
+/* ── Nav Groups ── */
+.navGroup {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding: 0 var(--space-2);
-}
-
-.divider {
-    height: 1px;
-    background: var(--border-light);
-    margin: var(--space-3) var(--space-4);
-}
-
-.spacer {
-    flex: 1;
 }
 
 .navItem {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-3);
-    border-radius: var(--radius-md);
+    gap: 12px;
+    height: 48px;
+    padding: 0 12px;
+    border-radius: var(--radius-lg);
     color: var(--text-secondary);
     font-size: var(--font-size-sm);
-    font-weight: 500;
+    font-weight: 600;
     transition: all var(--transition-fast);
     position: relative;
     white-space: nowrap;
     text-decoration: none;
+    border: 1px solid transparent;
+    cursor: pointer;
+    outline: none;
+    overflow: hidden;
 }
 
 .navItem:hover {
@@ -81,53 +173,254 @@
 
 .navItem.active {
     background: var(--color-primary-bg);
+    border-color: var(--color-primary-bg-hover);
     color: var(--color-primary);
-    font-weight: 600;
+    font-weight: 700;
+}
+
+.navItem.dimmed {
+    opacity: 0.5;
+    pointer-events: none;
 }
 
 .iconWrap {
-    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    width: 24px;
+    height: 24px;
     flex-shrink: 0;
+}
+
+.active .iconWrap {
+    filter: drop-shadow(0 0 6px rgba(59, 130, 246, 0.3));
 }
 
 .activePill {
     position: absolute;
-    left: -14px;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
     width: 3px;
-    height: 18px;
+    height: 50%;
     background: var(--color-primary);
     border-radius: 0 3px 3px 0;
+    box-shadow: 0 0 8px rgba(59, 130, 246, 0.4);
 }
 
 .label {
-    opacity: 0;
-    transition: opacity var(--transition-fast);
     flex: 1;
+    text-align: left;
+    opacity: 0;
+    transform: translateX(-8px);
+    transition: opacity var(--transition-fast), transform var(--transition-fast);
+    transition-delay: 50ms;
 }
 
-.sidebar:hover .label {
+.sidebar:hover .label,
+.sidebar:focus-within .label {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.badge {
+    background: var(--color-primary);
+    color: white;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 6px;
+    min-width: 20px;
+    text-align: center;
+    opacity: 0;
+    transition: opacity var(--transition-fast);
+    transition-delay: 100ms;
+    flex-shrink: 0;
+    box-shadow: 0 0 8px rgba(59, 130, 246, 0.25);
+}
+
+.sidebar:hover .badge,
+.sidebar:focus-within .badge {
     opacity: 1;
 }
 
-.shortcutBadge {
+/* ── Divider ── */
+.divider {
+    height: 1px;
+    background: var(--border-light);
+    margin: 8px 8px;
+}
+
+/* ── Edit Tools Panel ── */
+.editPanel {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 8px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    padding: 8px;
+    box-shadow: var(--shadow-lg);
+    animation: fadeInUp var(--transition-base);
     opacity: 0;
     transition: opacity var(--transition-fast);
+}
+
+.sidebar:hover .editPanel,
+.sidebar:focus-within .editPanel {
+    opacity: 1;
+}
+
+.editPanelTitle {
     font-size: 10px;
+    font-weight: 800;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    padding: 0 8px;
+    margin-bottom: 4px;
+}
+
+.editToolRow {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    border-radius: var(--radius-md);
+    transition: background var(--transition-fast);
+    cursor: pointer;
+}
+
+.editToolRow:hover {
+    background: var(--bg-input);
+}
+
+.editToolInfo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.editToolIcon {
+    color: var(--text-tertiary);
+}
+
+.editToolIconActive {
+    color: var(--color-primary);
+}
+
+.editToolLabel {
+    font-size: var(--font-size-sm);
     font-weight: 600;
     color: var(--text-tertiary);
-    background: var(--bg-input);
-    padding: 1px 6px;
-    border-radius: 4px;
-    border: 1px solid var(--border-light);
 }
 
-.sidebar:hover .shortcutBadge {
+.editToolLabelActive {
+    font-size: var(--font-size-sm);
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.editCheckbox {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    border: 1.5px solid var(--border-medium);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--transition-fast);
+    color: white;
+}
+
+.editCheckbox:hover {
+    border-color: var(--text-tertiary);
+}
+
+.editCheckboxActive {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+}
+
+/* ── Bottom Section ── */
+.bottomSection {
+    padding: 8px 8px 0;
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.profileRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    border-radius: var(--radius-lg);
+    cursor: pointer;
+    transition: background var(--transition-fast);
+    white-space: nowrap;
+}
+
+.profileRow:hover {
+    background: var(--bg-input);
+}
+
+.profileAvatar {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--color-primary), var(--color-primary-light));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 0 10px rgba(59, 130, 246, 0.2);
+    overflow: hidden;
+}
+
+.profileAvatar img {
+    width: 120%;
+    height: 120%;
+    object-fit: cover;
+    margin-top: 2px;
+}
+
+.profileInfo {
+    opacity: 0;
+    transform: translateX(-8px);
+    transition: opacity var(--transition-fast), transform var(--transition-fast);
+    transition-delay: 100ms;
+    flex: 1;
+    min-width: 0;
+}
+
+.sidebar:hover .profileInfo,
+.sidebar:focus-within .profileInfo {
     opacity: 1;
+    transform: translateX(0);
+}
+
+.profileName {
+    font-size: var(--font-size-sm);
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.profileLevel {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--color-primary);
+    display: flex;
+    align-items: center;
+    gap: 4px;
 }
 
 /* ── Mobile Bottom Bar ── */
@@ -137,13 +430,14 @@
     bottom: 0;
     left: 0;
     right: 0;
-    height: 56px;
+    height: 64px;
     background: var(--bg-card);
     border-top: 1px solid var(--border-light);
     z-index: 100;
     justify-content: space-around;
     align-items: center;
     padding: 0 var(--space-2);
+    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05);
 }
 
 .mobileTab {
